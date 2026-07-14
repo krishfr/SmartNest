@@ -1,0 +1,52 @@
+version: '3.9'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: smartnest_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: smartnest
+      POSTGRES_USER: smartnest_user
+      POSTGRES_PASSWORD: smartnest_pass
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smartnest_user -d smartnest"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  server:
+    build: ./server
+    container_name: smartnest_server
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: 5000
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: smartnest
+      DB_USER: smartnest_user
+      DB_PASSWORD: smartnest_pass
+      JWT_SECRET: smartnest_super_secret_jwt_key_2024_production
+      JWT_EXPIRES_IN: 7d
+      NODE_ENV: production
+    ports:
+      - "5000:5000"
+
+  client:
+    build: ./client
+    container_name: smartnest_client
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports:
+      - "3000:80"
+
+volumes:
+  pgdata:
